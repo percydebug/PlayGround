@@ -19,10 +19,11 @@
     {name:'OVERCHARGE', icon:'⌁', desc:'All scores are worth 25% more.', apply:()=>{run.multiplier+=.25;}},
     {name:'SAFETY NET', icon:'⌄', desc:'The next drain is caught automatically.', apply:()=>{run.saves++;}}
   ];
-  const run = {state:'title', table:0, score:0, balls:3, targets:[], relics:[], power:0, bumperBonus:0, multiplier:1, magnet:false, saves:0, best:Number(localStorage.getItem('neonDescentBest')||0), combo:0, shake:0, sound:true, lastTime:0, toastTime:0, popups:[], launched:false};
+  const run = {state:'title', table:0, score:0, balls:3, targets:[], relics:[], power:0, bumperBonus:0, multiplier:1, magnet:false, saves:0, best:Number(localStorage.getItem('neonDescentBest')||0), combo:0, shake:0, sound:true, lastTime:0, toastTime:0, popups:[], launched:false, chargeStarted:0};
   const ball = {x:535,y:770,vx:0,vy:0,r:9,trail:[]};
   const bumpers = [{x:190,y:252,r:33},{x:410,y:252,r:33},{x:300,y:380,r:36}];
-  const flippers = [{x:211,y:746,len:145,side:-1,angle:-.08,rest:-.08,flip:-.78},{x:389,y:746,len:145,side:1,angle:Math.PI+.08,rest:Math.PI+.08,flip:Math.PI+.78}];
+  const PLUNGER_MIN_SPEED=11, PLUNGER_MAX_SPEED=20, PLUNGER_MAX_CHARGE=2000;
+  const flippers = [{x:211,y:746,len:79,side:-1,angle:-.08,rest:-.08,flip:-.78},{x:389,y:746,len:79,side:1,angle:Math.PI+.08,rest:Math.PI+.08,flip:Math.PI+.78}];
   let keys={left:false,right:false,space:false}; let lastFrame=0; let ac=null;
 
   function table(){return tables[run.table]||tables[0]}
@@ -44,9 +45,12 @@
     $('#relic-count').textContent=String(run.relics.length).padStart(2,'0');
     $('#relic-list').innerHTML=run.relics.length?run.relics.map(r=>`<div class="relic-item"><span class="relic-icon">${r.icon}</span><span class="relic-text"><strong>${r.name}</strong><small>${r.desc}</small></span></div>`).join(''):'<div class="empty-relics">No relics yet. Survive the table.</div>';
   }
-  function resetBall(){ball.x=535;ball.y=770;ball.vx=0;ball.vy=0;ball.trail=[];run.launched=false}
-  function startRun(){run.table=0;run.score=0;run.balls=3;run.targets=[];run.relics=[];run.power=0;run.bumperBonus=0;run.multiplier=1;run.magnet=false;run.saves=0;run.combo=0;run.state='playing';resetBall();updateUI();hideOverlay();toast('BALL READY — PRESS SPACE TO LAUNCH');}
-  function launch(){if(run.state!=='playing'||run.launched)return;run.launched=true;ball.vx=-3.8;ball.vy=-15.2;audio(220,.12,'triangle');}
+  function resetBall(){ball.x=535;ball.y=770;ball.vx=0;ball.vy=0;ball.trail=[];run.launched=false;run.chargeStarted=0}
+  function chargeLevel(){return run.chargeStarted?clamp((performance.now()-run.chargeStarted)/PLUNGER_MAX_CHARGE,0,1):0}
+  function beginCharge(){if(run.state==='playing'&&!run.launched&&!run.chargeStarted)run.chargeStarted=performance.now()||1}
+  function releaseCharge(){if(run.chargeStarted){const charge=chargeLevel();run.chargeStarted=0;launch(charge)}}
+  function startRun(){run.table=0;run.score=0;run.balls=3;run.targets=[];run.relics=[];run.power=0;run.bumperBonus=0;run.multiplier=1;run.magnet=false;run.saves=0;run.combo=0;run.state='playing';resetBall();updateUI();hideOverlay();toast('HOLD SPACE TO CHARGE — RELEASE TO LAUNCH');}
+  function launch(charge=0){if(run.state!=='playing'||run.launched)return;const strength=PLUNGER_MIN_SPEED+(PLUNGER_MAX_SPEED-PLUNGER_MIN_SPEED)*clamp(charge,0,1);run.launched=true;ball.vx=-3.8;ball.vy=-strength;audio(220+strength*8,.12,'triangle');}
   function chooseUpgrades(){
     run.state='upgrade';run.launched=false;resetBall();
     if(run.table>=2){run.state='victory';showOverlay(`<div class="overlay-eyebrow">RUN COMPLETE · TABLE 03 CLEARED</div><h2>THE HOUSE<br>IS YOURS.</h2><p>You made it through all three tables. Final score: <b style="color:var(--mint)">${fmt(run.score)}</b></p><button class="primary-button" id="restart-button">RUN IT BACK&nbsp; ↗</button><div class="overlay-foot">YOUR BEST: ${fmt(run.best)}</div>`);$('#restart-button').onclick=startRun;return}
@@ -59,7 +63,7 @@
   function hitBumper(index){const b=bumpers[index],dx=ball.x-b.x,dy=ball.y-b.y,d=Math.hypot(dx,dy)||1;ball.x=b.x+dx/d*(b.r+ball.r+1);ball.y=b.y+dy/d*(b.r+ball.r+1);const speed=Math.max(9,Math.hypot(ball.vx,ball.vy));ball.vx=dx/d*speed*.75;ball.vy=dy/d*speed*.75-3.5;addScore(500+run.bumperBonus,b.x,b.y,'');audio(420+index*130,.1,'sine',.045);run.shake=4;if(!run.targets.includes(index)){run.targets.push(index);toast(`NODE ${index+1} CHARGED`);updateUI();if(run.targets.length>=3){addScore(1500,300,320,'CORE');setTimeout(()=>{if(run.state==='playing')chooseUpgrades()},650)}}}
   function collideFlipper(f,dt){const fx=f.x+Math.cos(f.angle)*f.len,fy=f.y+Math.sin(f.angle)*f.len;const dx=fx-f.x,dy=fy-f.y;const t=clamp(((ball.x-f.x)*dx+(ball.y-f.y)*dy)/(dx*dx+dy*dy),0,1);const px=f.x+dx*t,py=f.y+dy*t;let nx=ball.x-px,ny=ball.y-py;const d=Math.hypot(nx,ny);if(d<ball.r+9){if(d===0){nx=0;ny=-1}else{nx/=d;ny/=d}ball.x=px+nx*(ball.r+10);ball.y=py+ny*(ball.r+10);const speed=Math.hypot(ball.vx,ball.vy);ball.vy=-Math.max(11,Math.abs(ball.vy)*.8+8+run.power);ball.vx+=f.side===-1?2.2:-2.2;ball.vx+=f.side*0.9*t;ball.vx=clamp(ball.vx,-12,12);addScore(100+run.combo*10,px,py,'');audio(180,.06,'square',.025);}}
   function nudge(){if(run.state!=='playing'||!run.launched)return;ball.vx+= (Math.random()-.5)*3;ball.vy-=3.7;run.shake=7;audio(120,.1,'sawtooth',.03)}
-  function step(dt){if(run.state!=='playing')return;dt=Math.min(dt,.032);if(!run.launched){if(keys.space)launch();return}
+  function step(dt){if(run.state!=='playing')return;dt=Math.min(dt,.032);if(!run.launched)return
     const fRate=Math.min(1,dt*15);flippers.forEach((f,i)=>{const active=i===0?keys.left:keys.right;f.angle+=((active?f.flip:f.rest)-f.angle)*fRate*1.7});
     if(run.magnet){ball.vx+=(300-ball.x)*.0004;ball.vx=clamp(ball.vx,-12,12)}
     ball.vy+=.22*dt*60;ball.vx*=.999;ball.x+=ball.vx*dt*60;ball.y+=ball.vy*dt*60;
@@ -112,6 +116,12 @@
     // shooter lane and divider
     ctx.fillStyle='#0d1719';rr(502,148,42,642,15);ctx.fill();ctx.strokeStyle='#65806c';ctx.lineWidth=2;ctx.stroke();
     line(500,153,500,539,'#9a9d70',3);line(500,554,500,641,'#758568',2);line(500,771,500,790,'#89917c',2);
+    if(!run.launched&&run.state==='playing'){
+      const charge=chargeLevel();ctx.fillStyle='#5c7565';ctx.textAlign='center';ctx.font='6px "DM Mono"';ctx.fillText(run.chargeStarted?'RELEASE':'HOLD',523,587);
+      ctx.fillStyle='#0a1115';rr(511,596,24,94,4);ctx.fill();ctx.strokeStyle=accent;ctx.lineWidth=1;ctx.stroke();
+      ctx.fillStyle=accent;ctx.globalAlpha=.38+.62*charge;rr(515,682-82*charge,16,Math.max(2,82*charge),3);ctx.fill();ctx.globalAlpha=1;
+      [0,1,2,3].forEach(i=>line(511,614+i*22,516,614+i*22,'#8ba896',1));
+    }
     ctx.fillStyle='#5c7565';ctx.textAlign='center';ctx.font='7px "DM Mono"';ctx.save();ctx.translate(523,425);ctx.rotate(Math.PI/2);ctx.fillText('PLUNGER LANE',0,0);ctx.restore();
     // slingshot triangles
     ctx.fillStyle='#593f31';ctx.strokeStyle='#cf9d5a';ctx.lineWidth=2;
@@ -139,12 +149,12 @@
   }
   function frame(now){const dt=(now-lastFrame)/1000||0;lastFrame=now;step(dt);run.popups.forEach(p=>p.life-=dt);run.popups=run.popups.filter(p=>p.life>0);if(run.toastTime>0){run.toastTime-=dt;if(run.toastTime<=0)$('#toast').classList.remove('show')}run.shake=Math.max(0,run.shake-dt*20);if(run.shake>0){ctx.save();ctx.translate((Math.random()-.5)*run.shake,(Math.random()-.5)*run.shake);draw();ctx.restore()}else draw();requestAnimationFrame(frame)}
 
-  function titleScreen(){run.state='title';updateUI();showOverlay(`<div class="overlay-eyebrow">INSERT COIN · BEGIN DESCENT</div><h2>THE MACHINE<br>IS HUNGRY.</h2><p>Three tables. One run. Build a broken pinball machine with every relic you find.</p><button class="primary-button" id="start-button">START YOUR RUN&nbsp; ↗</button><div class="overlay-foot">← → FLIPPERS &nbsp; · &nbsp; SPACE TO LAUNCH</div>`);$('#start-button').onclick=startRun;}
+  function titleScreen(){run.state='title';updateUI();showOverlay(`<div class="overlay-eyebrow">INSERT COIN · BEGIN DESCENT</div><h2>THE MACHINE<br>IS HUNGRY.</h2><p>Three tables. One run. Build a broken pinball machine with every relic you find.</p><button class="primary-button" id="start-button">START YOUR RUN&nbsp; ↗</button><div class="overlay-foot">← → FLIPPERS &nbsp; · &nbsp; HOLD / RELEASE SPACE TO LAUNCH</div>`);$('#start-button').onclick=startRun;}
   titleScreen();requestAnimationFrame(frame);
-  window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code))e.preventDefault();if(e.code==='ArrowLeft'||e.code==='KeyA')keys.left=true;if(e.code==='ArrowRight'||e.code==='KeyD')keys.right=true;if(e.code==='Space'){keys.space=true;if(run.state==='playing')launch()}if(e.code==='ArrowUp'||e.code==='KeyW')nudge()});
-  window.addEventListener('keyup',e=>{if(e.code==='ArrowLeft'||e.code==='KeyA')keys.left=false;if(e.code==='ArrowRight'||e.code==='KeyD')keys.right=false;if(e.code==='Space')keys.space=false});
-  canvas.addEventListener('pointerdown',e=>{if(run.state!=='playing')return;canvas.setPointerCapture(e.pointerId);const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*600;if(x<300)keys.left=true;else keys.right=true;if(!run.launched&&x>470)launch()});
-  canvas.addEventListener('pointerup',()=>{keys.left=false;keys.right=false});canvas.addEventListener('pointercancel',()=>{keys.left=false;keys.right=false});
+  window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code))e.preventDefault();if(e.code==='ArrowLeft'||e.code==='KeyA')keys.left=true;if(e.code==='ArrowRight'||e.code==='KeyD')keys.right=true;if(e.code==='Space'){keys.space=true;if(!e.repeat)beginCharge()}if(e.code==='ArrowUp'||e.code==='KeyW')nudge()});
+  window.addEventListener('keyup',e=>{if(e.code==='ArrowLeft'||e.code==='KeyA')keys.left=false;if(e.code==='ArrowRight'||e.code==='KeyD')keys.right=false;if(e.code==='Space'){keys.space=false;releaseCharge()}});
+  canvas.addEventListener('pointerdown',e=>{if(run.state!=='playing')return;canvas.setPointerCapture(e.pointerId);const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*600;if(!run.launched){if(x>470)beginCharge();return}if(x<300)keys.left=true;else keys.right=true});
+  canvas.addEventListener('pointerup',()=>{keys.left=false;keys.right=false;releaseCharge()});canvas.addEventListener('pointercancel',()=>{keys.left=false;keys.right=false;run.chargeStarted=0});
   $('#sound-toggle').addEventListener('click',()=>{run.sound=!run.sound;$('#sound-toggle').innerHTML=run.sound?'◖)) <span>SOUND ON</span>':'◖)) <span>SOUND OFF</span>';if(run.sound)audio(520,.08)});
   updateUI();
 })();
