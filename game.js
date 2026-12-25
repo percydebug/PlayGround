@@ -77,8 +77,15 @@
     if(ball.x<39+ball.r){ball.x=39+ball.r;ball.vx=Math.abs(ball.vx)*.82}
     if(ball.x>561-ball.r){ball.x=561-ball.r;ball.vx=-Math.abs(ball.vx)*.82}
     if(ball.y<42+ball.r){ball.y=42+ball.r;ball.vy=Math.abs(ball.vy)*.82}
-    // Keep the launcher as a clean, vertical shaft. The rails contain the ball without curves or obstacles.
-    if(ball.y>148&&ball.x>502&&ball.x<544){ball.x=523;ball.vx=0}
+    // Curved upper release: the vertical shaft exits through a sharp left hook.
+    // The hook starts 4% down from the shaft top (149 + 638 * .04 = 174).
+    const shaftTop=149,shaftBottom=790,curveStart=shaftTop+(shaftBottom-shaftTop)*.04;
+    if(ball.y>curveStart&&ball.x>502&&ball.x<544){ball.x=523;ball.vx=0}
+    if(ball.y<=curveStart+1 && ball.y>=curveStart-30 && ball.x>=455 && ball.x<=544){
+      const t=clamp((curveStart-ball.y)/30,0,1);
+      if(ball.x>465){ball.x=523+(t*t*-58)}
+      if(t>.28){ball.vx-=.34*dt*60;ball.vx=clamp(ball.vx,-10,0)}
+    }
     // Gentle side posts and the central drain guides.
     // The outer post stays in play; the right shooter shaft is deliberately obstacle-free.
     const p={x:78,y:688,r:13},dx=ball.x-p.x,dy=ball.y-p.y,d=Math.hypot(dx,dy);
@@ -162,12 +169,17 @@
       ctx.fillStyle='#6d9878';ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();
     });
 
-    // Dedicated vertical shooter lane. Keep its interior visually and physically clear.
-    ctx.fillStyle='#0b1719';ctx.fillRect(503,148,40,642);
-    ctx.fillStyle='#28443b';ctx.fillRect(504,150,38,638);
-    ctx.save();ctx.globalAlpha=.25;ctx.fillStyle='#8db696';ctx.fillRect(518,150,1,638);ctx.restore();
-    line(502,149,502,790,'#b19a68',3);line(544,149,544,790,'#a88959',3);
-    line(502,149,544,149,'#9f875b',2);
+    // Dedicated shooter lane with a sharp left-turning release horn beginning 4% down.
+    ctx.fillStyle='#0b1719';ctx.fillRect(503,174,40,616);
+    ctx.fillStyle='#28443b';ctx.fillRect(504,174,38,612);
+    ctx.save();ctx.globalAlpha=.25;ctx.fillStyle='#8db696';ctx.fillRect(518,174,1,612);ctx.restore();
+    line(502,174,502,790,'#b19a68',3);line(544,174,544,790,'#a88959',3);
+
+    ctx.save();ctx.lineCap='round';ctx.strokeStyle='#a88959';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(544,174);ctx.bezierCurveTo(544,150,530,145,513,145);ctx.bezierCurveTo(493,145,478,158,467,174);ctx.stroke();
+    ctx.strokeStyle='#6f8a70';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(502,174);ctx.bezierCurveTo(502,157,492,151,476,151);ctx.stroke();
+    ctx.restore();
     // The plunger hardware remains below the loaded ball, outside its upward path.
     ctx.fillStyle='#091114';rr(512,786,46,19,5);ctx.fill();
     ctx.strokeStyle='#967c55';ctx.lineWidth=2;rr(512,786,46,19,5);ctx.stroke();
