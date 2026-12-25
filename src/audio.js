@@ -1,9 +1,0 @@
-export class RitualAudio {
-  constructor(){this.ctx=null;this.muted=localStorage.getItem('hollow-muted')==='1';this.ambience=null;}
-  init(){if(this.ctx)return;const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;this.ctx=new Audio();this.master=this.ctx.createGain();this.master.gain.value=this.muted?0:.26;this.master.connect(this.ctx.destination);this.ambience=this.ctx.createOscillator();const gain=this.ctx.createGain();const filter=this.ctx.createBiquadFilter();this.ambience.type='triangle';this.ambience.frequency.value=55;filter.type='lowpass';filter.frequency.value=130;gain.gain.value=.08;this.ambience.connect(filter);filter.connect(gain);gain.connect(this.master);this.ambience.start();}
-  tone(freq,duration=.12,type='sine',volume=.35,slide=0){if(!this.ctx)return;const o=this.ctx.createOscillator(),g=this.ctx.createGain(),now=this.ctx.currentTime;o.type=type;o.frequency.setValueAtTime(freq,now);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,freq+slide),now+duration);g.gain.setValueAtTime(volume,now);g.gain.exponentialRampToValueAtTime(.001,now+duration);o.connect(g);g.connect(this.master);o.start(now);o.stop(now+duration);}
-  hit(kind){if(kind==='bumper'){this.tone(520,.17,'sine',.35,380);this.tone(780,.11,'triangle',.18,140);}else if(kind==='target'){this.tone(185,.2,'triangle',.42,-75);this.tone(430,.16,'sine',.2,160);}else if(kind==='flipper')this.tone(105,.075,'square',.12,80);else if(kind==='launch')this.tone(90,.3,'sawtooth',.25,270);else this.tone(360,.14,'triangle',.22,110);}
-  success(){this.tone(392,.28,'sine',.23,130);setTimeout(()=>this.tone(587,.38,'sine',.22,190),100);setTimeout(()=>this.tone(784,.55,'triangle',.2,200),220);}
-  drain(){this.tone(150,.35,'sawtooth',.22,-80);}
-  toggle(){this.muted=!this.muted;localStorage.setItem('hollow-muted',this.muted?'1':'0');if(this.master)this.master.gain.setTargetAtTime(this.muted?0:.26,this.ctx.currentTime,.03);}
-}
