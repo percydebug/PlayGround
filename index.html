@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080d16" />
+  <title>NEON DESCENT — Pinball Roguelite</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Neon Descent home"><span class="brand-mark">N<span>↓</span></span><span>NEON<span class="brand-light"> DESCENT</span></span></a>
+      <div class="top-center"><span class="live-dot"></span> ARCADE SIMULATION <span class="top-divider">/</span> RUN <b id="run-number">01</b></div>
+      <button class="sound-button" id="sound-toggle" aria-label="Toggle sound">◖)) <span>SOUND ON</span></button>
+    </header>
+
+    <section class="game-layout">
+      <div class="machine-column">
+        <div class="game-heading">
+          <div><div class="eyebrow"><span id="table-kicker">TABLE 01</span> <span class="eyebrow-line"></span> <span id="table-type">THE STARTER</span></div><h1 id="table-title">MIDNIGHT CIRCUIT</h1></div>
+          <div class="round-pill"><span class="round-icon">◈</span><span id="round-label">01 / 03</span></div>
+        </div>
+        <div class="table-wrap">
+          <canvas id="game-canvas" width="600" height="850" aria-label="Interactive pinball table"></canvas>
+          <div class="table-overlay" id="game-overlay">
+            <div class="overlay-card" id="overlay-card"></div>
+          </div>
+          <div class="toast" id="toast"></div>
+        </div>
+        <div class="control-strip">
+          <div class="control-hint"><kbd>←</kbd><kbd>→</kbd><span>FLIPPERS</span></div>
+          <div class="control-hint"><kbd class="space-key">SPACE</kbd><span>LAUNCH / PLUNGER</span></div>
+          <div class="touch-hint"><span>TOUCH LEFT / RIGHT TO FLIP</span></div>
+          <div class="nudge-hint"><kbd>↑</kbd><span>NUDGE</span></div>
+        </div>
+      </div>
+
+      <aside class="side-column">
+        <section class="score-panel panel">
+          <div class="panel-heading"><span>RUN TELEMETRY</span><span class="status-chip"><i></i> IN PROGRESS</span></div>
+          <div class="score-label">CURRENT SCORE</div>
+          <div class="score-value" id="score-value">000000</div>
+          <div class="score-divider"></div>
+          <div class="stats-row">
+            <div><span class="stat-label">BEST</span><strong id="best-value">000000</strong></div>
+            <div><span class="stat-label">BALLS</span><strong class="ball-count" id="balls-value">● ● ●</strong></div>
+          </div>
+          <div class="progress-area"><div class="progress-label"><span>TABLE PROGRESS</span><span id="progress-value">0%</span></div><div class="progress-track"><div id="progress-bar"></div></div></div>
+        </section>
+
+        <section class="objective-panel panel">
+          <div class="panel-heading"><span>TABLE OBJECTIVE</span><span class="objective-mark">✳</span></div>
+          <div class="objective-name" id="objective-name">CHARGE THE CORE</div>
+          <p id="objective-copy">Hit the three orbit bumpers to awaken the reactor.</p>
+          <div class="objective-count"><span id="objective-count">0 / 3</span><span class="mini-dots" id="objective-dots"><i></i><i></i><i></i></span></div>
+        </section>
+
+        <section class="relic-panel panel">
+          <div class="panel-heading"><span>ACTIVE RELICS</span><span class="relic-count" id="relic-count">00</span></div>
+          <div id="relic-list" class="relic-list"><div class="empty-relics">No relics yet. Survive the table.</div></div>
+        </section>
+
+        <div class="sidebar-bottom"><span class="tiny-logo">ND</span><span>EVERY DROP IS A NEW RUN</span><span class="version">v.1.0.4</span></div>
+      </aside>
+    </section>
+    <footer class="page-footer"><span>AN ARCADE ROGUELITE</span><span>BUILT FOR THE AFTER HOURS <b>✳</b></span><span>© 2086 NEON DESCENT</span></footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
