@@ -20,12 +20,18 @@
     {name:'SAFETY NET', icon:'⌄', desc:'The next drain is caught automatically.', apply:()=>{run.saves++;}}
   ];
   const run = {state:'title', table:0, score:0, balls:3, targets:[], relics:[], power:0, bumperBonus:0, multiplier:1, magnet:false, saves:0, best:Number(localStorage.getItem('neonDescentBest')||0), combo:0, shake:0, sound:true, lastTime:0, toastTime:0, popups:[], launched:false, chargeStarted:0};
-  const ball = {x:535,y:770,vx:0,vy:0,r:9,trail:[]};
+  const ball = {x:523,y:770,vx:0,vy:0,r:9,trail:[]};
   const bumpers = [{x:190,y:252,r:33},{x:410,y:252,r:33},{x:300,y:380,r:36}];
   const PLUNGER_MIN_SPEED=11, PLUNGER_MAX_SPEED=20, PLUNGER_MAX_CHARGE=2000;
   const flippers = [{x:211,y:746,len:79,side:-1,angle:-.08,rest:-.08,flip:-.78},{x:389,y:746,len:79,side:1,angle:Math.PI+.08,rest:Math.PI+.08,flip:Math.PI+.78}];
-  let keys={left:false,right:false,space:false}; let lastFrame=0; let ac=null;
+  let keys={left:false,right:false,space:false};
+  const keyboardFlippers={left:false,right:false};
+  const pointerFlippers={left:new Set(),right:new Set()};
+  let lastFrame=0; let ac=null;
 
+  function syncFlippers(){keys.left=keyboardFlippers.left||pointerFlippers.left.size>0;keys.right=keyboardFlippers.right||pointerFlippers.right.size>0}
+  function setPointerFlipper(side,id,pressed){if(pressed)pointerFlippers[side].add(id);else pointerFlippers[side].delete(id);syncFlippers()}
+  function releasePointer(id){pointerFlippers.left.delete(id);pointerFlippers.right.delete(id);syncFlippers()}
   function table(){return tables[run.table]||tables[0]}
   function audio(freq=440,duration=.07,type='sine',vol=.035){if(!run.sound)return;try{ac ||= new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+duration);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+duration)}catch(e){}}
   function toast(text){const el=$('#toast');el.textContent=text;el.classList.add('show');run.toastTime=1.5}
@@ -45,12 +51,12 @@
     $('#relic-count').textContent=String(run.relics.length).padStart(2,'0');
     $('#relic-list').innerHTML=run.relics.length?run.relics.map(r=>`<div class="relic-item"><span class="relic-icon">${r.icon}</span><span class="relic-text"><strong>${r.name}</strong><small>${r.desc}</small></span></div>`).join(''):'<div class="empty-relics">No relics yet. Survive the table.</div>';
   }
-  function resetBall(){ball.x=535;ball.y=770;ball.vx=0;ball.vy=0;ball.trail=[];run.launched=false;run.chargeStarted=0}
+  function resetBall(){ball.x=523;ball.y=770;ball.vx=0;ball.vy=0;ball.trail=[];run.launched=false;run.chargeStarted=0}
   function chargeLevel(){return run.chargeStarted?clamp((performance.now()-run.chargeStarted)/PLUNGER_MAX_CHARGE,0,1):0}
   function beginCharge(){if(run.state==='playing'&&!run.launched&&!run.chargeStarted)run.chargeStarted=performance.now()||1}
   function releaseCharge(){if(run.chargeStarted){const charge=chargeLevel();run.chargeStarted=0;launch(charge)}}
   function startRun(){run.table=0;run.score=0;run.balls=3;run.targets=[];run.relics=[];run.power=0;run.bumperBonus=0;run.multiplier=1;run.magnet=false;run.saves=0;run.combo=0;run.state='playing';resetBall();updateUI();hideOverlay();toast('HOLD SPACE TO CHARGE — RELEASE TO LAUNCH');}
-  function launch(charge=0){if(run.state!=='playing'||run.launched)return;const strength=PLUNGER_MIN_SPEED+(PLUNGER_MAX_SPEED-PLUNGER_MIN_SPEED)*clamp(charge,0,1);run.launched=true;ball.vx=-3.8;ball.vy=-strength;audio(220+strength*8,.12,'triangle');}
+  function launch(charge=0){if(run.state!=='playing'||run.launched)return;const strength=PLUNGER_MIN_SPEED+(PLUNGER_MAX_SPEED-PLUNGER_MIN_SPEED)*clamp(charge,0,1);run.launched=true;ball.x=523;ball.vx=0;ball.vy=-strength;audio(220+strength*8,.12,'triangle');}
   function chooseUpgrades(){
     run.state='upgrade';run.launched=false;resetBall();
     if(run.table>=2){run.state='victory';showOverlay(`<div class="overlay-eyebrow">RUN COMPLETE · TABLE 03 CLEARED</div><h2>THE HOUSE<br>IS YOURS.</h2><p>You made it through all three tables. Final score: <b style="color:var(--mint)">${fmt(run.score)}</b></p><button class="primary-button" id="restart-button">RUN IT BACK&nbsp; ↗</button><div class="overlay-foot">YOUR BEST: ${fmt(run.best)}</div>`);$('#restart-button').onclick=startRun;return}
@@ -71,8 +77,13 @@
     if(ball.x<39+ball.r){ball.x=39+ball.r;ball.vx=Math.abs(ball.vx)*.82}
     if(ball.x>561-ball.r){ball.x=561-ball.r;ball.vx=-Math.abs(ball.vx)*.82}
     if(ball.y<42+ball.r){ball.y=42+ball.r;ball.vy=Math.abs(ball.vy)*.82}
-    // The shooter lane has an opening near the top; its divider guides new launches into play.
-    if(ball.x<500+ball.r&&ball.x>500-ball.r&&ball.y>550&&ball.y<815&&ball.vx<0){ball.x=500+ball.r;ball.vx=Math.abs(ball.vx)*.78}
+    // The plunger sends the ball straight up the walled shaft; the only lateral turn is the top release curve.
+    if(ball.y>190&&ball.x>500&&ball.x<544){ball.x=523;ball.vx=0}
+    if(ball.y<=190&&ball.y>145&&ball.x>460&&ball.x<544){
+      const t=clamp((190-ball.y)/45,0,1);
+      ball.x=523-53*t*t;
+      ball.vx=-Math.min(10,Math.max(2,Math.abs(ball.vy)*.3));
+    }
     // Gentle side posts and the central drain guides.
     for(const p of [{x:78,y:688,r:13},{x:522,y:688,r:13}]){const dx=ball.x-p.x,dy=ball.y-p.y,d=Math.hypot(dx,dy);if(d<ball.r+p.r){ball.x=p.x+dx/d*(ball.r+p.r);ball.y=p.y+dy/d*(ball.r+p.r);ball.vx=dx/d*5;ball.vy=-7}}
     bumpers.forEach((b,i)=>{const d=Math.hypot(ball.x-b.x,ball.y-b.y);if(d<ball.r+b.r)hitBumper(i)});
@@ -115,12 +126,16 @@
     ctx.fillStyle='#91b5a1';ctx.textAlign='center';ctx.font='8px "DM Mono"';ctx.fillText('REACTOR',300,513);
     // shooter lane and divider
     ctx.fillStyle='#0d1719';rr(502,148,42,642,15);ctx.fill();ctx.strokeStyle='#65806c';ctx.lineWidth=2;ctx.stroke();
-    line(500,153,500,539,'#9a9d70',3);line(500,554,500,641,'#758568',2);line(500,771,500,790,'#89917c',2);
+    // Solid rails keep the ball in a vertical launch shaft.
+    line(502,150,502,790,'#9a9d70',4);line(544,150,544,790,'#758568',4);
+    line(500,771,500,790,'#89917c',2);
+    ctx.save();ctx.strokeStyle='#a9c0a5';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(502,545);ctx.bezierCurveTo(502,518,520,505,535,505);ctx.stroke();ctx.restore();
+    // Plunger mechanism below the loaded ball.
+    ctx.fillStyle='#0a1115';rr(513,786,44,18,5);ctx.fill();ctx.strokeStyle='#758568';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle=accent;rr(520,790,30,5,2);ctx.fill();
     if(!run.launched&&run.state==='playing'){
-      const charge=chargeLevel();ctx.fillStyle='#5c7565';ctx.textAlign='center';ctx.font='6px "DM Mono"';ctx.fillText(run.chargeStarted?'RELEASE':'HOLD',523,587);
-      ctx.fillStyle='#0a1115';rr(511,596,24,94,4);ctx.fill();ctx.strokeStyle=accent;ctx.lineWidth=1;ctx.stroke();
-      ctx.fillStyle=accent;ctx.globalAlpha=.38+.62*charge;rr(515,682-82*charge,16,Math.max(2,82*charge),3);ctx.fill();ctx.globalAlpha=1;
-      [0,1,2,3].forEach(i=>line(511,614+i*22,516,614+i*22,'#8ba896',1));
+      const charge=chargeLevel();ctx.fillStyle='#5c7565';ctx.textAlign='center';ctx.font='6px "DM Mono"';ctx.fillText(run.chargeStarted?'RELEASE':'HOLD',523,775);
+      ctx.fillStyle=accent;ctx.globalAlpha=.38+.62*charge;rr(520,790-charge*20,30,5+charge*20,2);ctx.fill();ctx.globalAlpha=1;
     }
     ctx.fillStyle='#5c7565';ctx.textAlign='center';ctx.font='7px "DM Mono"';ctx.save();ctx.translate(523,425);ctx.rotate(Math.PI/2);ctx.fillText('PLUNGER LANE',0,0);ctx.restore();
     // slingshot triangles
@@ -151,10 +166,16 @@
 
   function titleScreen(){run.state='title';updateUI();showOverlay(`<div class="overlay-eyebrow">INSERT COIN · BEGIN DESCENT</div><h2>THE MACHINE<br>IS HUNGRY.</h2><p>Three tables. One run. Build a broken pinball machine with every relic you find.</p><button class="primary-button" id="start-button">START YOUR RUN&nbsp; ↗</button><div class="overlay-foot">← → FLIPPERS &nbsp; · &nbsp; HOLD / RELEASE SPACE TO LAUNCH</div>`);$('#start-button').onclick=startRun;}
   titleScreen();requestAnimationFrame(frame);
-  window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code))e.preventDefault();if(e.code==='ArrowLeft'||e.code==='KeyA')keys.left=true;if(e.code==='ArrowRight'||e.code==='KeyD')keys.right=true;if(e.code==='Space'){keys.space=true;if(!e.repeat)beginCharge()}if(e.code==='ArrowUp'||e.code==='KeyW')nudge()});
-  window.addEventListener('keyup',e=>{if(e.code==='ArrowLeft'||e.code==='KeyA')keys.left=false;if(e.code==='ArrowRight'||e.code==='KeyD')keys.right=false;if(e.code==='Space'){keys.space=false;releaseCharge()}});
-  canvas.addEventListener('pointerdown',e=>{if(run.state!=='playing')return;canvas.setPointerCapture(e.pointerId);const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*600;if(!run.launched){if(x>470)beginCharge();return}if(x<300)keys.left=true;else keys.right=true});
-  canvas.addEventListener('pointerup',()=>{keys.left=false;keys.right=false;releaseCharge()});canvas.addEventListener('pointercancel',()=>{keys.left=false;keys.right=false;run.chargeStarted=0});
+  window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code))e.preventDefault();if(e.code==='ArrowLeft'||e.code==='KeyA'){keyboardFlippers.left=true;syncFlippers()}if(e.code==='ArrowRight'||e.code==='KeyD'){keyboardFlippers.right=true;syncFlippers()}if(e.code==='Space'){keys.space=true;if(!e.repeat)beginCharge()}if(e.code==='ArrowUp'||e.code==='KeyW')nudge()});
+  window.addEventListener('keyup',e=>{if(e.code==='ArrowLeft'||e.code==='KeyA'){keyboardFlippers.left=false;syncFlippers()}if(e.code==='ArrowRight'||e.code==='KeyD'){keyboardFlippers.right=false;syncFlippers()}if(e.code==='Space'){keys.space=false;releaseCharge()}});
+
+  const canvasPointerStates=new Map();
+  canvas.addEventListener('pointerdown',e=>{if(run.state!=='playing')return;canvas.setPointerCapture(e.pointerId);const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*600;if(!run.launched){if(x>470)beginCharge();else setPointerFlipper(x<300?'left':'right',`canvas:${e.pointerId}`,true);canvasPointerStates.set(e.pointerId,x);return}setPointerFlipper(x<300?'left':'right',`canvas:${e.pointerId}`,true);canvasPointerStates.set(e.pointerId,x)});
+  canvas.addEventListener('pointermove',e=>{if(!canvasPointerStates.has(e.pointerId))return;const rect=canvas.getBoundingClientRect();const x=(e.clientX-rect.left)/rect.width*600;const oldSide=canvasPointerStates.get(e.pointerId)<300?'left':'right';const newSide=x<300?'left':'right';if(oldSide!==newSide){setPointerFlipper(oldSide,`canvas:${e.pointerId}`,false);setPointerFlipper(newSide,`canvas:${e.pointerId}`,true);canvasPointerStates.set(e.pointerId,x)}});
+  function endCanvasPointer(e){releasePointer(`canvas:${e.pointerId}`);canvasPointerStates.delete(e.pointerId);if(!canvasPointerStates.size)releaseCharge()}
+  canvas.addEventListener('pointerup',endCanvasPointer);canvas.addEventListener('pointercancel',endCanvasPointer);
+
+  [['left','left-flipper'],['right','right-flipper']].forEach(([side,id])=>{const button=document.getElementById(id);if(!button)return;button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);setPointerFlipper(side,`button:${e.pointerId}`,true);button.classList.add('is-pressed')});const end=e=>{setPointerFlipper(side,`button:${e.pointerId}`,false);button.classList.remove('is-pressed');if(button.hasPointerCapture(e.pointerId))button.releasePointerCapture(e.pointerId)};button.addEventListener('pointerup',end);button.addEventListener('pointercancel',end);button.addEventListener('lostpointercapture',e=>{setPointerFlipper(side,`button:${e.pointerId}`,false);button.classList.remove('is-pressed')})});
   $('#sound-toggle').addEventListener('click',()=>{run.sound=!run.sound;$('#sound-toggle').innerHTML=run.sound?'◖)) <span>SOUND ON</span>':'◖)) <span>SOUND OFF</span>';if(run.sound)audio(520,.08)});
   updateUI();
 })();
