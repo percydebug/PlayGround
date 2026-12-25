@@ -77,13 +77,8 @@
     if(ball.x<39+ball.r){ball.x=39+ball.r;ball.vx=Math.abs(ball.vx)*.82}
     if(ball.x>561-ball.r){ball.x=561-ball.r;ball.vx=-Math.abs(ball.vx)*.82}
     if(ball.y<42+ball.r){ball.y=42+ball.r;ball.vy=Math.abs(ball.vy)*.82}
-    // The plunger sends the ball straight up the walled shaft; the only lateral turn is the top release curve.
-    if(ball.y>190&&ball.x>500&&ball.x<544){ball.x=523;ball.vx=0}
-    if(ball.y<=190&&ball.y>145&&ball.x>460&&ball.x<544){
-      const t=clamp((190-ball.y)/45,0,1);
-      ball.x=523-53*t*t;
-      ball.vx=-Math.min(10,Math.max(2,Math.abs(ball.vy)*.3));
-    }
+    // Keep the launcher as a clean, vertical shaft. The rails contain the ball without curves or obstacles.
+    if(ball.y>148&&ball.x>502&&ball.x<544){ball.x=523;ball.vx=0}
     // Gentle side posts and the central drain guides.
     for(const p of [{x:78,y:688,r:13},{x:522,y:688,r:13}]){const dx=ball.x-p.x,dy=ball.y-p.y,d=Math.hypot(dx,dy);if(d<ball.r+p.r){ball.x=p.x+dx/d*(ball.r+p.r);ball.y=p.y+dy/d*(ball.r+p.r);ball.vx=dx/d*5;ball.vy=-7}}
     bumpers.forEach((b,i)=>{const d=Math.hypot(ball.x-b.x,ball.y-b.y);if(d<ball.r+b.r)hitBumper(i)});
@@ -129,7 +124,6 @@
     // Solid rails keep the ball in a vertical launch shaft.
     line(502,150,502,790,'#9a9d70',4);line(544,150,544,790,'#758568',4);
     line(500,771,500,790,'#89917c',2);
-    ctx.save();ctx.strokeStyle='#a9c0a5';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(502,545);ctx.bezierCurveTo(502,518,520,505,535,505);ctx.stroke();ctx.restore();
     // Plunger mechanism below the loaded ball.
     ctx.fillStyle='#0a1115';rr(513,786,44,18,5);ctx.fill();ctx.strokeStyle='#758568';ctx.lineWidth=2;ctx.stroke();
     ctx.fillStyle=accent;rr(520,790,30,5,2);ctx.fill();
