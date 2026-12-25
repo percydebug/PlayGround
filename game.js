@@ -80,7 +80,9 @@
     // Keep the launcher as a clean, vertical shaft. The rails contain the ball without curves or obstacles.
     if(ball.y>148&&ball.x>502&&ball.x<544){ball.x=523;ball.vx=0}
     // Gentle side posts and the central drain guides.
-    for(const p of [{x:78,y:688,r:13},{x:522,y:688,r:13}]){const dx=ball.x-p.x,dy=ball.y-p.y,d=Math.hypot(dx,dy);if(d<ball.r+p.r){ball.x=p.x+dx/d*(ball.r+p.r);ball.y=p.y+dy/d*(ball.r+p.r);ball.vx=dx/d*5;ball.vy=-7}}
+    // The outer post stays in play; the right shooter shaft is deliberately obstacle-free.
+    const p={x:78,y:688,r:13},dx=ball.x-p.x,dy=ball.y-p.y,d=Math.hypot(dx,dy);
+    if(d<ball.r+p.r){ball.x=p.x+dx/d*(ball.r+p.r);ball.y=p.y+dy/d*(ball.r+p.r);ball.vx=dx/d*5;ball.vy=-7}
     bumpers.forEach((b,i)=>{const d=Math.hypot(ball.x-b.x,ball.y-b.y);if(d<ball.r+b.r)hitBumper(i)});
     flippers.forEach(f=>collideFlipper(f,dt));
     if(ball.y>862)drain();
@@ -88,73 +90,140 @@
   function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
   function line(x1,y1,x2,y2,color,width=1){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
   function draw(){
-    const t=table(),accent=t.accent;ctx.clearRect(0,0,600,850);
-    // lacquered cabinet and inset playfield
-    const bg=ctx.createLinearGradient(0,0,600,850);bg.addColorStop(0,'#18232b');bg.addColorStop(.48,'#10201f');bg.addColorStop(1,'#11171f');ctx.fillStyle=bg;ctx.fillRect(0,0,600,850);
-    ctx.fillStyle='#090e14';rr(24,25,552,800,18);ctx.fill();ctx.strokeStyle='#8c7658';ctx.lineWidth=3;ctx.stroke();
-    ctx.fillStyle='#142326';rr(38,39,524,772,13);ctx.fill();
-    const felt=ctx.createLinearGradient(40,40,540,810);felt.addColorStop(0,'#17302e');felt.addColorStop(.55,'#142823');felt.addColorStop(1,'#10201e');ctx.fillStyle=felt;rr(43,44,514,760,11);ctx.fill();
-    // ambient pinstripes
-    ctx.save();ctx.globalAlpha=.12;for(let y=75;y<780;y+=28){line(55,y,545,y,'#7faaa0',.5)}ctx.restore();
-    // cabinet rails / top ornament
-    ctx.strokeStyle='#55715e';ctx.lineWidth=2;rr(48,48,504,746,8);ctx.stroke();
-    ctx.fillStyle='#0b1419';rr(154,65,292,62,5);ctx.fill();ctx.strokeStyle='#587866';ctx.lineWidth=1;ctx.stroke();
-    ctx.fillStyle=accent;ctx.font='500 11px "DM Mono"';ctx.textAlign='center';ctx.fillText('✦   '+t.title+'   ✦',300,91);
-    ctx.fillStyle='#718f80';ctx.font='8px "DM Mono"';ctx.fillText('NEON DESCENT  /  TABLE '+String(run.table+1).padStart(2,'0'),300,111);
-    // orbit lanes and scoring arrows
-    ctx.save();ctx.strokeStyle='#628773';ctx.lineWidth=2;ctx.globalAlpha=.75;
-    ctx.beginPath();ctx.moveTo(79,530);ctx.bezierCurveTo(68,414,88,190,190,155);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(521,530);ctx.bezierCurveTo(532,414,512,190,410,155);ctx.stroke();
+    const t=table(),accent=t.accent;
+    ctx.clearRect(0,0,600,850);
+
+    // A warm, machined cabinet frames the dark glass playfield.
+    const cabinet=ctx.createLinearGradient(0,0,600,850);
+    cabinet.addColorStop(0,'#25302f');cabinet.addColorStop(.45,'#111c20');cabinet.addColorStop(1,'#20221e');
+    ctx.fillStyle=cabinet;ctx.fillRect(0,0,600,850);
+    ctx.fillStyle='#080d11';rr(23,22,554,806,20);ctx.fill();
+    const brass=ctx.createLinearGradient(25,25,575,825);brass.addColorStop(0,'#b28c59');brass.addColorStop(.18,'#564632');brass.addColorStop(.72,'#302d25');brass.addColorStop(1,'#9c7547');
+    ctx.strokeStyle=brass;ctx.lineWidth=5;rr(27,26,546,798,17);ctx.stroke();
+    ctx.fillStyle='#101a1c';rr(38,38,524,774,12);ctx.fill();
+    const felt=ctx.createLinearGradient(48,45,550,805);felt.addColorStop(0,'#193b38');felt.addColorStop(.48,'#102a2a');felt.addColorStop(1,'#10201f');
+    ctx.fillStyle=felt;rr(44,44,512,760,9);ctx.fill();
+    ctx.save();ctx.globalAlpha=.13;
+    for(let y=58;y<795;y+=27)line(52,y,548,y,'#91c6a7',.55);
     ctx.restore();
-    [[190,160,-1],[410,160,1]].forEach(([x,y,s])=>{ctx.save();ctx.translate(x,y);ctx.rotate(s*-.45);ctx.fillStyle='#98cda8';ctx.globalAlpha=.72;ctx.beginPath();ctx.moveTo(-6,-7);ctx.lineTo(7,0);ctx.lineTo(-6,7);ctx.closePath();ctx.fill();ctx.restore()});
-    // pop bumper trio
-    bumpers.forEach((b,i)=>{
-      const charged=run.targets.includes(i),pulse=.5+.5*Math.sin(performance.now()/220+i*1.5);ctx.save();ctx.shadowColor=charged?accent:t.glow;ctx.shadowBlur=charged?19:8+pulse*5;
-      ctx.fillStyle='#101a20';ctx.beginPath();ctx.arc(b.x,b.y,b.r+7,0,Math.PI*2);ctx.fill();ctx.strokeStyle=charged?accent:'#618c78';ctx.lineWidth=3;ctx.stroke();ctx.shadowBlur=0;
-      const g=ctx.createRadialGradient(b.x-8,b.y-10,2,b.x,b.y,b.r);g.addColorStop(0,charged?'#d9fff0':'#7dcaa6');g.addColorStop(.45,charged?'#48c99c':'#347c68');g.addColorStop(1,'#183b38');ctx.fillStyle=g;ctx.beginPath();ctx.arc(b.x,b.y,b.r-4,0,Math.PI*2);ctx.fill();
-      ctx.strokeStyle=charged?'#effff3':'#8ed9b0';ctx.lineWidth=1;ctx.beginPath();ctx.arc(b.x,b.y,b.r-10,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#eef8e9';ctx.textAlign='center';ctx.font='bold 15px "Space Grotesk"';ctx.fillText(['I','II','III'][i],b.x,b.y+5);ctx.restore();
+    ctx.strokeStyle='#5c765d';ctx.lineWidth=2;rr(48,48,504,746,7);ctx.stroke();
+
+    // Brass trim, corner screws and a compact backglass plaque.
+    [[57,57],[543,57],[57,785],[543,785]].forEach(([x,y])=>{
+      ctx.fillStyle='#c6a36b';ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#493d2d';ctx.lineWidth=1;line(x-1.5,y,x+1.5,y,'#493d2d',1);
     });
-    // bonus rollover lanes
-    [230,300,370].forEach((x,i)=>{ctx.fillStyle=run.targets.includes(i)?accent:'#1c302b';rr(x-23,178,46,20,8);ctx.fill();ctx.strokeStyle='#658b70';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#c8dbc7';ctx.textAlign='center';ctx.font='8px "DM Mono"';ctx.fillText(['A','B','C'][i],x,191)});
-    // center reactor and guide arrows
-    ctx.save();ctx.strokeStyle=accent;ctx.globalAlpha=.45;ctx.lineWidth=1;ctx.beginPath();ctx.arc(300,510,38,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(300,510,29,0,Math.PI*2);ctx.stroke();ctx.restore();
-    ctx.fillStyle='#91b5a1';ctx.textAlign='center';ctx.font='8px "DM Mono"';ctx.fillText('REACTOR',300,513);
-    // shooter lane and divider
-    ctx.fillStyle='#0d1719';rr(502,148,42,642,15);ctx.fill();ctx.strokeStyle='#65806c';ctx.lineWidth=2;ctx.stroke();
-    // Solid rails keep the ball in a vertical launch shaft.
-    line(502,150,502,790,'#9a9d70',4);line(544,150,544,790,'#758568',4);
-    line(500,771,500,790,'#89917c',2);
-    // Plunger mechanism below the loaded ball.
-    ctx.fillStyle='#0a1115';rr(513,786,44,18,5);ctx.fill();ctx.strokeStyle='#758568';ctx.lineWidth=2;ctx.stroke();
-    ctx.fillStyle=accent;rr(520,790,30,5,2);ctx.fill();
+    ctx.fillStyle='#0a1518';rr(142,62,316,67,7);ctx.fill();
+    ctx.strokeStyle='#9a7950';ctx.lineWidth=1.5;rr(146,66,308,59,5);ctx.stroke();
+    ctx.fillStyle=accent;ctx.textAlign='center';ctx.font='600 12px "DM Mono"';ctx.fillText('✦  '+t.title+'  ✦',300,91);
+    ctx.fillStyle='#91a99a';ctx.font='8px "DM Mono"';ctx.fillText('NEON DESCENT   /   TABLE '+String(run.table+1).padStart(2,'0'),300,111);
+
+    // Orbit rails frame the objective cluster without crossing the launch channel.
+    ctx.save();ctx.lineCap='round';ctx.strokeStyle='#638c78';ctx.lineWidth=2;ctx.globalAlpha=.72;
+    ctx.beginPath();ctx.moveTo(78,604);ctx.bezierCurveTo(64,436,82,210,185,151);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(482,604);ctx.bezierCurveTo(505,442,507,210,415,151);ctx.stroke();
+    ctx.restore();
+    [[190,158,-1],[410,158,1]].forEach(([x,y,s])=>{
+      ctx.save();ctx.translate(x,y);ctx.rotate(s*-.45);ctx.fillStyle=accent;ctx.globalAlpha=.8;
+      ctx.beginPath();ctx.moveTo(-6,-7);ctx.lineTo(7,0);ctx.lineTo(-6,7);ctx.closePath();ctx.fill();ctx.restore();
+    });
+
+    // Three illuminated objective inserts make the target order immediately legible.
+    [230,300,370].forEach((x,i)=>{
+      const lit=run.targets.includes(i);
+      ctx.fillStyle=lit?'#183e35':'#0b191a';rr(x-25,174,50,21,7);ctx.fill();
+      ctx.strokeStyle=lit?accent:'#527260';ctx.lineWidth=1.5;rr(x-25,174,50,21,7);ctx.stroke();
+      ctx.fillStyle=lit?accent:'#9bb5a2';ctx.textAlign='center';ctx.font='500 8px "DM Mono"';ctx.fillText('NODE 0'+(i+1),x,188);
+    });
+    ctx.fillStyle='#8ea393';ctx.textAlign='center';ctx.font='7px "DM Mono"';ctx.fillText('CHARGE ALL THREE NODES',300,211);
+
+    // Pop bumpers retain their original hitboxes and sit above the center lane.
+    bumpers.forEach((b,i)=>{
+      const charged=run.targets.includes(i),pulse=.5+.5*Math.sin(performance.now()/220+i*1.5);
+      ctx.save();ctx.shadowColor=charged?accent:t.glow;ctx.shadowBlur=charged?20:8+pulse*5;
+      ctx.fillStyle='#0a1719';ctx.beginPath();ctx.arc(b.x,b.y,b.r+8,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=charged?accent:'#72977c';ctx.lineWidth=3;ctx.stroke();ctx.shadowBlur=0;
+      const g=ctx.createRadialGradient(b.x-9,b.y-11,2,b.x,b.y,b.r);
+      g.addColorStop(0,charged?'#edfff2':'#b0e6b8');g.addColorStop(.42,charged?'#55d5a1':'#478e70');g.addColorStop(1,'#173d39');
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(b.x,b.y,b.r-4,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=charged?'#f1fff2':'#a0d4a7';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(b.x,b.y,b.r-11,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#f1f5df';ctx.textAlign='center';ctx.font='600 15px "Space Grotesk"';ctx.fillText(['I','II','III'][i],b.x,b.y+5);
+      ctx.fillStyle=charged?accent:'#8ca894';ctx.font='6px "DM Mono"';ctx.fillText(charged?'CHARGED':'TARGET',b.x,b.y+19);ctx.restore();
+    });
+
+    // Inset lane markers and a restrained reactor seal add structure to the open center.
+    ctx.save();ctx.globalAlpha=.42;ctx.setLineDash([3,7]);
+    line(110,337,110,600,'#71947a',1);line(490,337,490,600,'#71947a',1);ctx.setLineDash([]);
+    ctx.strokeStyle=accent;ctx.lineWidth=1;ctx.beginPath();ctx.arc(300,510,37,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(300,510,29,0,Math.PI*2);ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle='#9ab5a2';ctx.textAlign='center';ctx.font='7px "DM Mono"';ctx.fillText('REACTOR',300,508);
+    ctx.fillStyle='#6f8b7a';ctx.font='6px "DM Mono"';ctx.fillText('CORE CHARGE',300,519);
+    [[300,466],[300,554]].forEach(([x,y])=>{
+      ctx.fillStyle='#6d9878';ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();
+    });
+
+    // Dedicated vertical shooter lane. Keep its interior visually and physically clear.
+    ctx.fillStyle='#0b1719';ctx.fillRect(503,148,40,642);
+    ctx.fillStyle='#28443b';ctx.fillRect(504,150,38,638);
+    ctx.save();ctx.globalAlpha=.25;ctx.fillStyle='#8db696';ctx.fillRect(518,150,1,638);ctx.restore();
+    line(502,149,502,790,'#b19a68',3);line(544,149,544,790,'#a88959',3);
+    line(502,149,544,149,'#9f875b',2);
+    // The plunger hardware remains below the loaded ball, outside its upward path.
+    ctx.fillStyle='#091114';rr(512,786,46,19,5);ctx.fill();
+    ctx.strokeStyle='#967c55';ctx.lineWidth=2;rr(512,786,46,19,5);ctx.stroke();
+    ctx.fillStyle=accent;rr(520,791,30,4,2);ctx.fill();
     if(!run.launched&&run.state==='playing'){
-      const charge=chargeLevel();ctx.fillStyle='#5c7565';ctx.textAlign='center';ctx.font='6px "DM Mono"';ctx.fillText(run.chargeStarted?'RELEASE':'HOLD',523,775);
+      const charge=chargeLevel();
+      ctx.fillStyle='#b0c6aa';ctx.textAlign='center';ctx.font='6px "DM Mono"';ctx.fillText(run.chargeStarted?'RELEASE':'HOLD',523,757);
       ctx.fillStyle=accent;ctx.globalAlpha=.38+.62*charge;rr(520,790-charge*20,30,5+charge*20,2);ctx.fill();ctx.globalAlpha=1;
     }
-    ctx.fillStyle='#5c7565';ctx.textAlign='center';ctx.font='7px "DM Mono"';ctx.save();ctx.translate(523,425);ctx.rotate(Math.PI/2);ctx.fillText('PLUNGER LANE',0,0);ctx.restore();
-    // slingshot triangles
-    ctx.fillStyle='#593f31';ctx.strokeStyle='#cf9d5a';ctx.lineWidth=2;
-    [[90,639,179,683,103,704],[510,639,421,683,497,704]].forEach(p=>{ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(p[2],p[3]);ctx.lineTo(p[4],p[5]);ctx.closePath();ctx.fill();ctx.stroke()});
-    ctx.fillStyle='#ffcf88';ctx.font='7px "DM Mono"';ctx.textAlign='center';ctx.fillText('KICK',133,681);ctx.fillText('KICK',467,681);
-    // inlane/outlane guide lines
-    line(71,662,128,742,'#5f806d',3);line(529,662,472,742,'#5f806d',3);line(127,742,211,746,'#657b68',2);line(473,742,389,746,'#657b68',2);
-    // drain channel
-    ctx.fillStyle='#0b1417';ctx.beginPath();ctx.moveTo(211,746);ctx.lineTo(244,778);ctx.lineTo(356,778);ctx.lineTo(389,746);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#b07b48';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(255,782);ctx.quadraticCurveTo(300,799,345,782);ctx.stroke();
-    ctx.fillStyle='#9d7954';ctx.font='7px "DM Mono"';ctx.fillText('DRAIN',300,792);
-    // flippers: swept brass bodies, reactive glow
-    flippers.forEach((f,i)=>{const ex=f.x+Math.cos(f.angle)*f.len,ey=f.y+Math.sin(f.angle)*f.len;ctx.save();ctx.lineCap='round';ctx.shadowColor=accent;ctx.shadowBlur=(i===0?keys.left:keys.right)?14:5;ctx.strokeStyle='#3b2e24';ctx.lineWidth=23;ctx.beginPath();ctx.moveTo(f.x,f.y);ctx.lineTo(ex,ey);ctx.stroke();ctx.strokeStyle=(i===0?keys.left:keys.right)?accent:'#d5a064';ctx.lineWidth=16;ctx.beginPath();ctx.moveTo(f.x,f.y);ctx.lineTo(ex,ey);ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#ffe0a8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(f.x,f.y);ctx.lineTo(ex,ey);ctx.stroke();ctx.fillStyle='#e0b77e';ctx.beginPath();ctx.arc(f.x,f.y,11,0,Math.PI*2);ctx.fill();ctx.restore()});
-    // side bumper posts
-    [{x:78,y:688},{x:522,y:688}].forEach(p=>{ctx.fillStyle='#b7905c';ctx.beginPath();ctx.arc(p.x,p.y,13,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e6c48a';ctx.beginPath();ctx.arc(p.x-3,p.y-3,5,0,Math.PI*2);ctx.fill()});
-    // launch guide when waiting
-    if(!run.launched&&run.state==='playing'){ctx.save();ctx.setLineDash([4,6]);ctx.strokeStyle=accent;ctx.globalAlpha=.5;ctx.beginPath();ctx.moveTo(ball.x,ball.y-12);ctx.lineTo(490,535);ctx.stroke();ctx.restore()}
-    // ball tail and chrome orb
-    ball.trail.forEach((p,i)=>{ctx.globalAlpha=(1-i/ball.trail.length)*.23;ctx.fillStyle='#d9fff2';ctx.beginPath();ctx.arc(p.x,p.y,ball.r*(1-i/ball.trail.length)*.75,0,Math.PI*2);ctx.fill()});ctx.globalAlpha=1;
-    ctx.save();ctx.shadowColor='#eefff6';ctx.shadowBlur=14;const shine=ctx.createRadialGradient(ball.x-3,ball.y-4,1,ball.x,ball.y,ball.r+2);shine.addColorStop(0,'#fff');shine.addColorStop(.35,'#f0f5d9');shine.addColorStop(1,'#8ba9a6');ctx.fillStyle=shine;ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fill();ctx.restore();
-    // score sparks and points
-    run.popups.forEach(p=>{ctx.globalAlpha=clamp(p.life,0,1);ctx.fillStyle=accent;ctx.textAlign='center';ctx.font='bold 11px "DM Mono"';ctx.fillText(p.text,p.x,p.y-20-(1-p.life)*24)});ctx.globalAlpha=1;
-    // table lit state
-    if(run.state==='playing'&&!run.launched){ctx.fillStyle='#ffffff';ctx.globalAlpha=.045+.025*Math.sin(performance.now()/280);ctx.beginPath();ctx.arc(ball.x,ball.y,20,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}
+
+    // Slings, inlanes and outlanes form a readable funnel into the drain.
+    const kick=[89,639,178,683,103,704];
+    ctx.fillStyle='#493a2b';ctx.strokeStyle='#d0a064';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(kick[0],kick[1]);ctx.lineTo(kick[2],kick[3]);ctx.lineTo(kick[4],kick[5]);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#f0c886';ctx.textAlign='center';ctx.font='6px "DM Mono"';ctx.fillText('KICK',133,681);
+    line(71,662,128,742,'#759277',3);
+    line(127,742,211,746,'#809075',2);
+    ctx.fillStyle='#0a1517';ctx.beginPath();ctx.moveTo(211,746);ctx.lineTo(244,778);ctx.lineTo(356,778);ctx.lineTo(389,746);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#a77b4f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(255,782);ctx.quadraticCurveTo(300,798,345,782);ctx.stroke();
+    ctx.fillStyle='#b18d63';ctx.textAlign='center';ctx.font='7px "DM Mono"';ctx.fillText('DRAIN',300,792);
+
+    // The 79px flippers and their resting gap stay fixed to the physics anchors.
+    flippers.forEach((f,i)=>{
+      const ex=f.x+Math.cos(f.angle)*f.len,ey=f.y+Math.sin(f.angle)*f.len,active=i===0?keys.left:keys.right;
+      ctx.save();ctx.lineCap='round';ctx.shadowColor=accent;ctx.shadowBlur=active?15:5;
+      ctx.strokeStyle='#33291f';ctx.lineWidth=23;ctx.beginPath();ctx.moveTo(f.x,f.y);ctx.lineTo(ex,ey);ctx.stroke();
+      ctx.strokeStyle=active?accent:'#d3a268';ctx.lineWidth=16;ctx.beginPath();ctx.moveTo(f.x,f.y);ctx.lineTo(ex,ey);ctx.stroke();
+      ctx.shadowBlur=0;ctx.strokeStyle='#ffe0a6';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(f.x,f.y);ctx.lineTo(ex,ey);ctx.stroke();
+      ctx.fillStyle='#e1b87a';ctx.beginPath();ctx.arc(f.x,f.y,11,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#fff0c4';ctx.lineWidth=1;ctx.stroke();ctx.restore();
+    });
+
+    // One outer slingshot post only: the right launch shaft has no obstacle.
+    ctx.fillStyle='#b7905c';ctx.beginPath();ctx.arc(78,688,13,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#e6c48a';ctx.beginPath();ctx.arc(75,685,5,0,Math.PI*2);ctx.fill();
+
+    if(!run.launched&&run.state==='playing'){
+      ctx.save();ctx.setLineDash([4,6]);ctx.strokeStyle=accent;ctx.globalAlpha=.45;
+      ctx.beginPath();ctx.moveTo(ball.x,ball.y-12);ctx.lineTo(490,535);ctx.stroke();ctx.restore();
+    }
+    ball.trail.forEach((p,i)=>{
+      ctx.globalAlpha=(1-i/ball.trail.length)*.23;ctx.fillStyle='#d9fff2';
+      ctx.beginPath();ctx.arc(p.x,p.y,ball.r*(1-i/ball.trail.length)*.75,0,Math.PI*2);ctx.fill();
+    });ctx.globalAlpha=1;
+    ctx.save();ctx.shadowColor='#eefff6';ctx.shadowBlur=14;
+    const shine=ctx.createRadialGradient(ball.x-3,ball.y-4,1,ball.x,ball.y,ball.r+2);
+    shine.addColorStop(0,'#fff');shine.addColorStop(.35,'#f0f5d9');shine.addColorStop(1,'#8ba9a6');
+    ctx.fillStyle=shine;ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fill();ctx.restore();
+    run.popups.forEach(p=>{
+      ctx.globalAlpha=clamp(p.life,0,1);ctx.fillStyle=accent;ctx.textAlign='center';ctx.font='bold 11px "DM Mono"';
+      ctx.fillText(p.text,p.x,p.y-20-(1-p.life)*24);
+    });ctx.globalAlpha=1;
+    if(run.state==='playing'&&!run.launched){
+      ctx.fillStyle='#fff';ctx.globalAlpha=.045+.025*Math.sin(performance.now()/280);
+      ctx.beginPath();ctx.arc(ball.x,ball.y,20,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+    }
   }
   function frame(now){const dt=(now-lastFrame)/1000||0;lastFrame=now;step(dt);run.popups.forEach(p=>p.life-=dt);run.popups=run.popups.filter(p=>p.life>0);if(run.toastTime>0){run.toastTime-=dt;if(run.toastTime<=0)$('#toast').classList.remove('show')}run.shake=Math.max(0,run.shake-dt*20);if(run.shake>0){ctx.save();ctx.translate((Math.random()-.5)*run.shake,(Math.random()-.5)*run.shake);draw();ctx.restore()}else draw();requestAnimationFrame(frame)}
 
